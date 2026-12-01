@@ -10,41 +10,27 @@
   }
 }
 
-/* 2) 카드: 가격을 가장 먼저 읽히게, 보조 정보는 한 단계 낮춘다. 글자 크기는 !important 규칙과 충돌하지 않도록 b에 직접 지정한다. */
-.card .prices .price:not(.noprice) b { display: block; margin-top: 2px; font-size: 22px; line-height: 1.2; letter-spacing: -.01em; }
-.card .prices .price:not(.noprice) i { display: block; font-style: normal; font-size: 14px; color: var(--ink-2); }
+/* 카드마다 요금과 근거를 한 곳에 모은다. */
 .card .loc { color: var(--ink-2); }
-.card .off-note { display: block; color: var(--ink-2); opacity: .85; }
 .card-off { font-weight: 600; }
-
-@media (max-width: 700px) {
-  .card .prices .price:not(.noprice) b { font-size: 21px; }
+.card .card-facts { display: grid; margin: .75rem 0; border-block: 1px solid var(--rule-soft); }
+.card .card-facts:empty { display: none; }
+.card .card-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: .625rem;
+  align-items: baseline;
+  padding-block: .5rem;
 }
-
-.card .card-facts { display: none; }
-
-@media (max-width: 700px) {
-  .card .card-facts {
-    display: grid;
-    gap: 0;
-    margin: .75rem 0;
-    border-block: 1px solid var(--rule-soft);
-  }
-  .card .card-facts:empty { display: none; }
-  .card .card-facts > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-    gap: .625rem;
-    align-items: baseline;
-    padding-block: .5rem;
-  }
-  .card .card-facts > div + div { border-top: 1px solid var(--rule-soft); }
-  .card .card-facts dt { color: var(--ink-2); font-size: .875rem; }
-  .card .card-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-  .card .card-facts dd b { font-size: 1.0625rem; }
-  .card .card-facts dd i { font-style: normal; }
-  .card .card-facts dd small { display: block; color: var(--ink-2); font-size: .75rem; line-height: 1.45; }
-  .card .card-fact-unknown { color: var(--ink-2); }
-  .card .card-facts a { text-decoration: underline; text-underline-offset: .15em; }
-  .card .np-line, .card .side .prices { display: none; }
-}
+.card .card-facts > div + div { border-top: 1px solid var(--rule-soft); }
+.card .card-facts dt, .card .card-fact-unknown { color: var(--ink-2); font-size: .875rem; }
+.card .card-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.card .card-facts dd b { font-size: 1.0625rem; }
+.card .card-facts dd i { font-style: normal; }
+.card .card-facts dd small { display: block; color: var(--ink-2); font-size: .75rem; line-height: 1.45; }
+.card .card-facts a { text-decoration: underline; text-underline-offset: .15em; }
+.card .card-rate-status dd { font-size: .875rem; font-weight: 600; }
+.rail :is(#sourceTemp, #rateKind, #bathMax) { margin-bottom: .55rem; }
+.spring-info { padding: 0 0 1rem; }
+.spring-info .spring-types { margin: .5rem 0; padding-inline-start: 1.25rem; }
+.spring-info .spring-types small { display: block; color: var(--ink-2); }

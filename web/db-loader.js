@@ -11,7 +11,7 @@
       catalogState.textContent = {ko:`저장된 자료${date ? ` (${date} 기준)` : ''}를 표시하고 있습니다. 연결이 복구되면 갱신됩니다.`,ja:`保存済みの資料${date ? `（${date}時点）` : ''}を表示中です。接続が戻ると更新します。`,en:`Showing saved data${date ? ` from ${date}` : ''}. It will update when the connection returns.`}[lang] || 'Showing saved data.';
     }
   }
-  const scripts = ['site.js?v=20261128address','language.js?v=20261126layout','stack-list.js?v=20261128banner','hires.js?v=20270105','footer.js?v=20270105','motion.js?v=20270105'];
+  const scripts = ['stack-list.js?v=20261201browse','site.js?v=20261201browse','language.js?v=20261126layout','hires.js?v=20270105','footer.js?v=20270105','motion.js?v=20270105'];
   // 보안: DB 값은 innerHTML로 렌더링되므로 수신 시점에 HTML 이스케이프 + URL 스킴(http/https) 검증
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clean = v => typeof v === 'string' ? esc(v) : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v;
@@ -86,7 +86,7 @@
     const local = new Map(RAW.map(r => [String(r.id), r]));
     for (const row of rows) {
       let r = local.get(row.id);
-      const values = {...clean(row.record), address: typeof row.record?.address === 'string' ? esc(row.record.address) : '', monitor:clean(row.record?.monitor ?? null) /* 되돌림으로 키가 사라지면 이전 값도 지운다 */, n:esc(row.name_ko), jp:esc(row.name_ja), pref:esc(row.prefecture), a:esc(row.area), kind:esc(row.facility_kind || 'unknown'), hp:safeUrl(row.official_url), srcUrl:safeUrl(row.source_url), checked:esc(row.source_checked)};
+      const values = {...clean(row.record), dayPSource:safeUrl(row.record?.dayPSource), address: typeof row.record?.address === 'string' ? esc(row.record.address) : '', monitor:clean(row.record?.monitor ?? null) /* 되돌림으로 키가 사라지면 이전 값도 지운다 */, n:esc(row.name_ko), jp:esc(row.name_ja), pref:esc(row.prefecture), a:esc(row.area), kind:esc(row.facility_kind || 'unknown'), hp:safeUrl(row.official_url), srcUrl:safeUrl(row.source_url), checked:esc(row.source_checked)};
       if (r) Object.assign(r, values);
       else { r={id:row.id, src:'official', b:'', im:'', ...values}; RAW.push(r); local.set(row.id,r); }
       const extra=EXTRA[row.id] || (row.record?.extra ? (EXTRA[row.id]={}) : undefined);
@@ -101,13 +101,19 @@
       const pendingRights = new Set(['official/orihashi-kagoshima-2428.jpg','official/koshikano-kagoshima-2394.jpg']);
       for (const p of photos) {
         if (pendingRights.has(p.image_key)) continue;
-        if (!local.has(p.facility_id) || !p.image_key || !p.image_path || ![p.image_key,p.image_path,p.caption,p.author,p.license,p.metadata].every(safeValue)) continue;
-        if (!/^images\/[\w.\-/]+$/.test(p.image_path) && !/^https:\/\/(upload|commons)\.wikimedia\.org\/[^\s]+$/.test(p.image_path)) continue; // 보안: CSP가 허용하는 이미지 호스트만 받는다
+        if (!local.has(p.facility_id) || !p.image_key || !p.image_path) continue;
+        const wikimedia = /^https:\/\/(upload|commons)\.wikimedia\.org\/[^\s]+$/.test(p.image_path);
+        if (!/^images\/[\w.\-/]+$/.test(p.image_path) && !wikimedia) continue; // 보안: CSP가 허용하는 이미지 호스트만 받는다
+        // Wikimedia 파일명에는 따옴표가 들어갈 수 있으므로 URL에서 사용할 형태로 바꾼다.
+        const encodeQuotes = v => v.replaceAll('"', '%22').replaceAll("'", '%27');
+        const imageKey = wikimedia ? encodeQuotes(p.image_key) : p.image_key;
+        const imagePath = wikimedia ? encodeQuotes(p.image_path) : p.image_path;
+        if (![imageKey,imagePath,p.caption,p.author,p.license,p.metadata].every(safeValue)) continue;
         const meta=p.metadata || {};
         if (meta.source && !/^https?:\/\/[^\s]+$/.test(meta.source)) continue;
         if (meta.terms && !/^https?:\/\/[^\s]+$/.test(meta.terms)) continue;
         if (!groups.has(p.facility_id)) groups.set(p.facility_id,[]);
-        groups.get(p.facility_id).push(p);
+        groups.get(p.facility_id).push({...p, image_key:imageKey, image_path:imagePath});
       }
       for (const [id, group] of groups) {
         const photoKey=`db:${id}`;

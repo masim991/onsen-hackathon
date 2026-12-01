@@ -1,5 +1,5 @@
 // 기본 목록은 사진과 확인된 가격을 우선 표시하고, 이름순 선택 시 언어별 이름으로 정렬한다.
-// 스택 효과는 CodyHouse "How to create stacking cards" 방식(sticky + 스크롤 진행도에 따른 scale)을 행에 적용한 것.
+// 검색 결과의 현재 페이지만 카드로 만든다.
 (() => {
   const list = document.querySelector('#list');
   if (!list) return;
@@ -7,7 +7,6 @@
   const PAGE = 20;
   const T = { ko: ['이전', '다음', '건', '페이지', '이동'], ja: ['前へ', '次へ', '件', 'ページ', '移動'], en: ['Prev', 'Next', '', 'Page', 'Go'] }[lang] || ['Prev', 'Next', '', 'Page', 'Go'];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const narrow = matchMedia('(max-width: 700px)'); // 좁은 화면은 행 겹침(sticky)을 끈다(stack.css)
   const collator = new Intl.Collator({ ko: 'ko', ja: 'ja', en: 'en' }[lang] || 'en', { numeric: true, sensitivity: 'base' });
 
   // 일본어: 한자 이름은 읽는 법이 없으므로 한국어 표기(음독)를 오십음 행·단 번호로 바꿔 정렬 키로 쓴다.
@@ -28,20 +27,11 @@
     }
     return key;
   };
-  const byId = new Map(); // id → RAW record (일본어 정렬용)
-  const rawOf = id => {
-    if (!byId.size && typeof RAW !== 'undefined') RAW.forEach(r => byId.set(String(r.id), r));
-    return byId.get(String(id));
-  };
-  const nameOf = el => el.querySelector('h3')?.textContent.trim() || '';
-  const sortKey = el => {
-    if (lang === 'ja') { const r = rawOf(el.dataset.id); const k = kanaKey(r?.n); return k ? [k, r?.jp || ''] : ['~', nameOf(el)]; }
-    return ['', nameOf(el)];
-  };
+  const sortKey = f => lang === 'ja' ? [kanaKey(f.nameKo) || '~', f.alt || f.name] : ['', f.name];
   const compare = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : collator.compare(a[1], b[1]));
-  const photoPriceRank = el => el.querySelector('.ph img') ? (el.querySelector('.prices .price:not(.noprice):not(.ref)') ? 0 : 1) : 2;
+  const photoPriceRank = f => f.shots.length ? (hasPrice(f) ? 0 : 1) : 2;
 
-  let cards = [], sig = '', page = 1, cols = 4, lastY = 0;
+  let cards = [], renderCard, sig = '', page = 1, cols = 4;
   const pager = document.createElement('nav');
   pager.className = 'pager';
   pager.setAttribute('aria-label', T[3]);
@@ -51,27 +41,16 @@
 
   function build() {
     list.classList.add('stacked');
-    const start = (page - 1) * PAGE, slice = cards.slice(start, start + PAGE);
-    list.querySelectorAll('.stack-row').forEach(r => r.remove());
+    const start = (page - 1) * PAGE;
+    const visible = cards.slice(start, start + PAGE);
     cols = colsFor(list.clientWidth || innerWidth);
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < slice.length; i += cols) {
-      const row = document.createElement('div');
-      row.className = 'stack-row';
-      row.style.setProperty('--i', frag.childElementCount);
-      row.style.setProperty('--cols', cols);
-      row.append(...slice.map(s => s.el).slice(i, i + cols));
-      for (const banner of row.querySelectorAll(':scope > .listing > :is(img, .no-image)')) {
-        const frame = document.createElement('div');
-        frame.className = 'ph';
-        banner.before(frame);
-        frame.append(banner);
-      }
-      frag.append(row);
+    const rows = [];
+    for (let i = 0; i < visible.length; i += cols) {
+      const html = visible.slice(i, i + cols).map(({ f }) => renderCard(f)).join('');
+      rows.push(`<div class="stack-row" style="--cols:${cols}">${html}</div>`);
     }
-    list.prepend(frag);
+    list.innerHTML = rows.join('');
     renderPager();
-    stackFrame();
   }
 
   function renderPager() {
@@ -108,48 +87,26 @@
     list.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
   });
 
-  const mo = new MutationObserver(arrange);
-  function arrange() {
-    const fresh = [...list.children].filter(el => el.matches('.card, .listing'));
-    if (!fresh.length) { if (!list.querySelector('.stack-row')) { pager.hidden = true; pager.textContent = ''; cards = []; sig = ''; } return; }
-    mo.disconnect();
-    // 앱이 목록 전체를 다시 그린 직후 focus()가 23만px 아래로 스크롤시키므로, 그 전의 위치(lastY)로 되돌린다(찜 클릭 시 맨 아래로 튀던 문제).
-    const y = cards.length ? lastY : scrollY;
-    const mode = document.querySelector('#sort')?.value || '';
-    const sorted = mode === '' || mode === 'name';
-    // 같은 순서로 다시 그려진 경우(찜 토글 등)에는 현재 페이지를 유지하고, 결과 집합이 바뀌면 1페이지로.
-    cards = fresh.map(el => ({ el, key: sortKey(el) }));
-    if (sorted) cards.sort((a, b) => (mode === '' ? photoPriceRank(a.el) - photoPriceRank(b.el) : 0) || compare(a.key, b.key));
-    const next = cards.map(c => c.el.dataset.id).sort().join(',') + '|' + mode;
+  window.onsenRenderList = (results, mode, createCard, emptyHTML) => {
+    renderCard = createCard;
+    cards = results.map(f => ({ f, key: sortKey(f) }));
+    if (!mode || mode === 'name') {
+      cards.sort((a, b) => (!mode ? photoPriceRank(a.f) - photoPriceRank(b.f) : 0) || compare(a.key, b.key));
+    }
+    const next = results.map(f => f.id).join(',') + '|' + mode;
     if (next !== sig) { page = 1; sig = next; }
-    cards.forEach(c => c.el.remove()); // 현재 페이지 밖의 카드는 DOM에서 빼 둔다(메모리에만 보관)
-    build();
-    // 무조건 호출: focus()가 시작한 부드러운 스크롤(smooth)을 이 호출이 취소한다.
-    if (y > 0) scrollTo({ top: y, behavior: 'instant' });
-    mo.observe(list, { childList: true });
-  }
-
-  // 스택 효과: 다음 행이 올라와 겹치는 정도(p)만큼 이전 행을 살짝 줄인다. 올릴 때는 같은 값이 거꾸로 돌아간다.
-  let ticking = false;
-  function stackFrame() {
-    ticking = false;
-    const rows = [...list.querySelectorAll('.stack-row')];
-    rows.forEach((row, i) => {
-      const next = rows[i + 1];
-      if (!next || reduced.matches || narrow.matches) { row.style.transform = ''; return; }
-      const h = row.offsetHeight, gap = parseFloat(getComputedStyle(row).marginBottom) || 0, peek = 14;
-      const d = next.getBoundingClientRect().top - row.getBoundingClientRect().top;
-      const p = Math.min(1, Math.max(0, (h + gap - d) / (h + gap - peek)));
-      row.style.transform = p > 0.001 ? `scale(${(1 - 0.05 * p).toFixed(4)})` : '';
-    });
-  }
-  addEventListener('scroll', () => { lastY = scrollY; if (!ticking) { ticking = true; requestAnimationFrame(stackFrame); } }, { passive: true });
+    if (cards.length) build();
+    else {
+      list.innerHTML = emptyHTML;
+      renderPager();
+    }
+  };
   let rz;
   new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => { if (cards.length && colsFor(list.clientWidth) !== cols) build(); }, 150); }).observe(list);
 
   // 상세 서랍: 닫기 버튼·Esc·바깥 클릭. (site.js의 state/render 사용)
   const detail = document.querySelector('#detail');
-  if (detail && typeof state !== 'undefined') {
+  if (detail) addEventListener('onsen:ready', () => {
     // 닫기 버튼·Esc로 닫으면 포커스를 연 카드(id로 다시 찾는다. render가 목록을 새로 만들기 때문)로 돌려 보낸다. 바깥 클릭은 클릭한 곳을 그대로 둔다.
     const close = (restore) => { const id = state.sel; state.sel = null; render(); if (restore && id) setTimeout(() => document.querySelector(`.card [data-pick="${id}"]`)?.focus({ preventScroll: true })); };
     const syncDrawer = () => {
@@ -162,7 +119,5 @@
     addEventListener('keydown', e => e.key === 'Escape' && !detail.hidden && !document.querySelector('dialog[open]') && close(true));
     // 클릭으로 상세·목록이 다시 그려지면 e.target이 DOM에서 빠지므로, 클릭 시작 시점의 경로(composedPath)로 판단한다.
     document.addEventListener('click', e => { if (!detail.hidden && !e.composedPath().some(n => n.matches && n.matches('#detail, .card, [data-doc], dialog'))) close(); });
-  }
-  arrange();
-  mo.observe(list, { childList: true });
+  }, { once: true });
 })();

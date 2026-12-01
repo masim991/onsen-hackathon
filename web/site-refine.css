@@ -15,15 +15,10 @@ html:lang(ja) :is(h1,h2,.rail summary,.filters summary,.rg-grid b,.night-brand b
 .hero-txt h1{font-family:var(--hand);font-weight:400;letter-spacing:-.045em}
 .stack-row{position:static;box-shadow:none;margin-bottom:22px;padding:0 0 22px;border-bottom:1px solid var(--rule)}
 .stack-row>.card,.stack-row>.listing{border-radius:2px;box-shadow:none}
-.stack-row .ph:has(.nophoto),.stack-row .ph:has(.no-image){display:none}
 .stack-row .ph .coverage-label{position:absolute;z-index:2;top:8px;left:8px;padding:5px 8px;background:rgb(24 36 29 / .88);color:#fff;font-size:12px;line-height:1.4;letter-spacing:.01em;max-width:calc(100% - 16px)}
-.stack-row .coverage-credit{padding:5px 22px;color:var(--ink-2);font-size:12px;line-height:1.5;word-break:break-word;background:var(--card-bg)}
+.stack-row .coverage-credit{padding:5px 14px;color:var(--ink-2);font-size:12px;line-height:1.5;word-break:break-word;background:var(--card-bg)}
 .stack-row .coverage-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px;display:inline-flex;align-items:center;min-height:24px}
 .stack-row .coverage-credit a:focus-visible{outline:2px solid var(--focus-outline-color);outline-offset:2px}
-.stack-row>.card.nophoto-card{display:block;align-self:start;min-height:0;padding:18px 20px}
-.stack-row>.card.nophoto-card .np-chip{display:none}
-.stack-row>.card.nophoto-card .body{display:block;padding:0}
-.stack-row>.card.nophoto-card .side{display:flex;width:auto;margin-top:12px;padding:8px 0 0;border-top:1px solid var(--rule-soft)}
 .stack-row>.card .body,.stack-row>.listing .body{padding:22px 22px 12px}
 .card .tag,.tags li,.chip{border-radius:2px}
 .rg-grid button,.rg-grid a{border-radius:2px}
@@ -59,11 +54,6 @@ header.top .header-tools .fx small{display:none}
 /* Tighter cards keep the title, official link, favourite and rates together. */
 .stack-row{gap:12px;margin-bottom:14px;padding-bottom:14px}
 .stack-row>.card .body,.stack-row>.listing .body{padding:13px 14px 7px}
-.stack-row>.card:not(.nophoto-card){align-self:start}
-.stack-row>.card:not(.nophoto-card) .body{flex:none}
-.stack-row>.card:not(.nophoto-card) .side{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:5px 14px 8px;gap:4px}
-.stack-row>.card:not(.nophoto-card) .side .fav{grid-column:1;grid-row:1;min-width:44px;min-height:44px}
-.stack-row>.card:not(.nophoto-card) .side .prices{grid-column:2;grid-row:1;align-self:start}
 .card .badges{margin-bottom:4px;gap:4px}
 .stack-row>.card h3{margin:0 0 3px;font-size:18px!important}
 .card h3 .pick{font-size:18px!important;min-height:44px}
@@ -74,3 +64,6 @@ header.top .header-tools .fx small{display:none}
 .card-off{margin:5px 0 1px}
 @media(max-width:700px){.stack-row>.card .body,.stack-row>.listing .body{padding:12px 14px 6px}.card h3 .pick{font-size:18px!important}}
 @media(prefers-reduced-motion:reduce){.regions .rg-grid i{transition:none}}
+
+.stack-row > .card .side{justify-content:flex-end;padding:4px 14px 8px}
+.stack-row > .card .side .fav{min-width:44px;min-height:44px}

@@ -11,6 +11,8 @@ const rows = Array.from({length:2729}, (_, i) => ({id:`f-${i}`, name_ja:'温泉'
 const photos = [
   {facility_id:'f-0', image_key:'legacy', image_path:'images/legacy.jpg', metadata:{}},
   {facility_id:'f-1', image_key:'approved', image_path:'images/approved.jpg', metadata:{monitor_approved:true}},
+  {facility_id:'f-2', image_key:`commons/"O'yu".jpg`, image_path:`https://commons.wikimedia.org/wiki/Special:FilePath/%22O'yu%22.jpg`, metadata:{monitor_approved:true}},
+  {facility_id:'f-3', image_key:'unapproved-domain', image_path:'https://example.com/bath.jpg', metadata:{monitor_approved:true}},
   {facility_id:'hidden', image_key:'hidden', image_path:'images/hidden.jpg', metadata:{}}
 ];
 const notices = Array.from({length:1001}, (_, i) => ({
@@ -41,12 +43,12 @@ const fixture = `(${installFixture.toString()})();`;
 const loader = fs.readFileSync(new URL('../web/db-loader.js', import.meta.url), 'utf8');
 
 test('browser loads 2,729 facilities and every notice across a smaller server page size', {timeout:2000}, async () => {
-  const window = {}, RAW = [], PHOTOS = {}, LOCAL_PHOTOS = {};
+  const window = {}, RAW = [], PHOTOS = {}, LOCAL_PHOTOS = {}, scripts = [];
   let ready;
   const loaded = new Promise(resolve => { ready = resolve; });
   const document = {
     documentElement:{lang:'ko', dataset:{}}, hidden:true, getElementById:()=>null,
-    addEventListener:ready, createElement:()=>({}), body:{appendChild(script) { script.onload(); }}
+    addEventListener:ready, createElement:()=>({}), body:{appendChild(script) { scripts.push(script.src.split('?')[0]); script.onload(); }}
   };
   const context = vm.createContext({window, document, RAW, PHOTOS, LOCAL_PHOTOS, EXTRA:{}, IM_FIX:{}, Response, URL, AbortSignal});
   vm.runInContext(fixture, context);
@@ -57,6 +59,11 @@ test('browser loads 2,729 facilities and every notice across a smaller server pa
   assert.equal(window.ONSEN_NOTICES.get('f-2728').length, 1001);
   assert.equal(window.ONSEN_NOTICES.has('hidden'), false);
   assert.equal(PHOTOS['db:f-1'].shots[0][0], 'approved');
+  const escapedKey = 'commons/%22O%27yu%22.jpg';
+  assert.equal(PHOTOS['db:f-2'].shots[0][0], escapedKey);
+  assert.equal(LOCAL_PHOTOS[escapedKey], 'https://commons.wikimedia.org/wiki/Special:FilePath/%22O%27yu%22.jpg');
+  assert.equal(PHOTOS['db:f-3'], undefined);
+  assert.ok(scripts.includes('site.js') && scripts.indexOf('stack-list.js') < scripts.indexOf('site.js'));
 });
 
 test('snapshot supports 2,729 facilities without freezing approved or hidden photos', () => {

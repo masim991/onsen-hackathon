@@ -41,10 +41,14 @@
 /* 카드 가격 칸: 숙박 줄 아래에 당일 입욕 줄을 따로 쌓는다 */
 .card .prices { display: grid; gap: 8px; justify-items: end; }
 
-/* 사진 로딩 전에도 모든 카드의 배너 영역을 같은 비율로 확보한다. */
-.stack-row .ph { position: relative; width: 100%; aspect-ratio: 16 / 10; align-self: stretch; flex: none; border-radius: 0; overflow: hidden; background: var(--hinoki); }
-.stack-row .ph > :is(img, .nophoto, .no-image) { display: block; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; border-radius: 0; margin: 0; }
-.stack-row .ph > :is(.nophoto, .no-image) { display: grid; place-content: center; }
+/* 같은 열 너비에서는 사진, 오류, 미등록 배너 모두 같은 공간을 사용한다. */
+.stack-row .ph { position: relative; width: 100%; aspect-ratio: 16 / 10; flex: none; overflow: hidden; background: var(--hinoki); }
+.stack-row .ph > img, .stack-row .ph > .image-failure { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 0; }
+.stack-row .ph > img.pic { object-fit: cover !important; object-position: center; }
+.stack-row .ph > img[hidden] { display: none; }
+.stack-row .card-no-photo { display: grid; place-items: center; padding: 12px; text-align: center; color: var(--ink-2); }
+.stack-row .card-no-photo span { display: grid; justify-items: center; gap: 8px; }
+.stack-row .card-no-photo .ic { width: 24px; height: 24px; }
 /* 조건 검색 배너를 한 단계 크게(한국어 .rail, 일본어·영어 .filters) */
 .rail summary, .filters summary { min-height: 84px; padding: 26px 24px; font-size: 24px; gap: 12px; }
 .rail summary .ic, .filters summary .ic { width: 26px; height: 26px; }

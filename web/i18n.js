@@ -72,7 +72,7 @@ const I18N = {
       comp: (p, w, m) => `비교 가능: 요금 ${p}/${m}곳, 온천수 ${w}/${m}곳`, rm: '빼기', rmAria: (n) => `${n} 비교에서 빼기`, why: '2곳 이상 담으면 비교할 수 있어요' },
     unk: '미확인', noPhoto: '사진 미등록', fav: '비교용 담기', favAria: (name) => `${name} 비교용으로 담기`, close: '닫기', source: '출처', newWin: ' (새 창)',
     offNotice: {t: '공식 공지', note: '자동으로 정리한 요약입니다 · 정확한 내용은 공식 페이지에서 확인하세요', src: '원문 보기'}, notice: '운영 상태 확인 필요', priceSmall: '숙박 1박 · 어른 1인', stayShort: '숙박', stayBasis: '1박 1인', dayNoPrice: '당일 입욕 요금 미공개', priceDisclaimer: '가격은 참고용입니다. 예약 전 공식 사이트에서 확인하세요.', seeDetail: '조건은 상세에서 확인', noPrice: '가격 미공개 · 공식 사이트에서 확인', noStayPrice: '숙박 요금 미공개', refStay: (m, n, sc) => `참고 · ${sc === 'pref' ? '같은 도도부현' : sc === 'region' ? '같은 지방' : '전국'}에서 확인된 숙박 요금 ${n}곳의 중앙값 약 ${m} (이 시설의 요금이 아닙니다)`, dayPriceLabel: '당일 입욕',
-    np: { note: '사진이 없는 시설은 아는 정보만 간단히 보여 드립니다. 요금·온천수 등 표시되지 않은 항목은 미확인이며, 시설을 열면 확인됩니다.' },
+    np: { note: '시설 사진을 확인할 수 없는 곳도 검색 결과에 포함됩니다.' },
     favToast: (n, added) => added ? `찜했습니다 · 찜한 시설 ${n}곳` : `찜을 해제했습니다 · 찜한 시설 ${n}곳`, favTop: (n) => `찜한 시설 ${n}곳 보기`,
     has: '있음', hasNot: '없음', can: '가능', cannot: '불가', stayNone: '숙박 없음', noOpen: '노천탕 없음',
     cnt: (n) => `${n}곳`, roomCnt: (n) => `${n}실`, withCnt: (label, text) => `${label} ${text}`, roomsOf: (n) => `객실 ${n}실`,
@@ -166,7 +166,7 @@ const I18N = {
       comp: (p, w, m) => `比較できる項目: 料金 ${p}/${m}件、泉質 ${w}/${m}件`, rm: '外す', rmAria: (n) => `${n}を比較から外す`, why: '2件以上保存すると比較できます' },
     unk: '未確認', noPhoto: '写真未登録', fav: '比較用に保存', favAria: (name) => `${name}を比較用に保存`, close: '閉じる', source: '出典', newWin: '（新しいウィンドウ）',
     offNotice: {t: '公式のお知らせ', note: '自動で要約しています · 正確な内容は公式ページでご確認ください', src: '元のページを見る'}, notice: '営業状況の確認が必要です', priceSmall: '宿泊 1泊・大人1名', stayShort: '宿泊', stayBasis: '1泊1名', dayNoPrice: '日帰り入浴 料金未公開', priceDisclaimer: '料金は参考情報です。ご予約前に公式サイトでご確認ください。', seeDetail: '条件は詳細で確認', noPrice: '料金は未公開 · 公式サイトで確認', noStayPrice: '宿泊料金 未公開', refStay: (m, n, sc) => `参考 · ${sc === 'pref' ? '同じ都道府県' : sc === 'region' ? '同じ地方' : '全国'}で確認できた宿泊料金${n}件の中央値 約${m}(この施設の料金ではありません)`, dayPriceLabel: '日帰り入浴',
-    np: { note: '写真のない施設は、分かっている情報だけを簡単に表示しています。料金・泉質など表示のない項目は未確認で、施設を開くと確認できます。' },
+    np: { note: '施設写真が確認できない施設も検索結果に含まれます。' },
     favToast: (n, added) => added ? `お気に入りに追加 · 全${n}件` : `お気に入りを解除 · 全${n}件`, favTop: (n) => `お気に入り ${n}件を見る`,
     has: 'あり', hasNot: 'なし', can: '可能', cannot: '不可', stayNone: '宿泊なし', noOpen: '露天風呂なし',
     cnt: (n) => `${n}か所`, roomCnt: (n) => `${n}室`, withCnt: (label, text) => `${label} ${text}`, roomsOf: (n) => `客室 ${n}室`,
@@ -260,7 +260,7 @@ const I18N = {
       comp: (p, w, m) => `Comparable: price ${p}/${m}, water ${w}/${m}`, rm: 'Remove', rmAria: (n) => `Remove ${n} from compare`, why: 'Save 2 or more to compare' },
     unk: 'Not confirmed', noPhoto: 'No photo on file', fav: 'Save to compare', favAria: (name) => `Save ${name} to compare`, close: 'Close', source: 'source', newWin: ' (opens in a new window)',
     offNotice: {t: 'Official notice', note: 'Summarised automatically · check the official page for details', src: 'View original'}, notice: 'Please confirm operating status before visiting.', priceSmall: 'Overnight · per adult', stayShort: 'Stay', stayBasis: '1 night, per adult', dayNoPrice: 'Day-use price not published', priceDisclaimer: 'Prices are for reference. Please confirm on the official site before booking.', seeDetail: 'See details for conditions', noPrice: 'Price not published · check the official site', noStayPrice: 'Stay price not published', refStay: (m, n, sc) => `For reference: median of ${n} confirmed stay prices ${sc === 'pref' ? 'in the same prefecture' : sc === 'region' ? 'in the same region' : 'across Japan'}, about ${m} (not this facility's price)`, dayPriceLabel: 'Day-use',
-    np: { note: 'Properties without a photo show only what is known. Items not shown, such as rates or water type, are not confirmed; open a property to see.' },
+    np: { note: 'Search results also include facilities without a verified photo.' },
     favToast: (n, added) => added ? `Saved · ${n} favorite${n === 1 ? '' : 's'}` : `Removed · ${n} favorite${n === 1 ? '' : 's'}`, favTop: (n) => `Show ${n} favorite${n === 1 ? '' : 's'}`,
     has: 'Available', hasNot: 'Not available', can: 'Available', cannot: 'Not available', stayNone: 'No overnight stays', noOpen: 'No open-air bath',
     cnt: (n) => `${n}`, roomCnt: (n) => `${n}`, withCnt: (label, text) => `${label} (${text})`, roomsOf: (n) => `${n} rooms`,
@@ -289,6 +289,13 @@ const I18N = {
 const UI = I18N[LANG];
 
 // 본문 뼈대. 세 언어가 같은 마크업을 쓰고 문구·링크만 사전에서 가져온다.
+const EXPLORE = {
+  ko: { day_onsen: '당일 온천 시설', public_bath: '공중·공동 온천탕', rate: '공개 요금', rateSource: '요금 출처', freeRate: '무료', contribution: '입욕 협력금', anyRate: '모두 보기', stayRate: '숙박 요금 있는 곳', dayRate: '당일 입욕료 있는 곳', daySort: '당일 입욕료 낮은 순', maxDay: '당일 기본 입욕료 상한', sourceTemp: '원천 온도', anyTemp: '모든 온도', sourceNote: '온천이 솟는 곳의 온도입니다. 실제 욕탕 온도는 시설 안내에서 확인하세요.', qualityHelp: '여러 종류를 선택하면 그중 하나라도 포함된 곳을 표시합니다.', contact: '공식 사이트에서 요금 확인', facilitySource: '시설 출처 보기', noPhoto: '시설 사진 미등록', unavailable: '이용 안 됨', noRate: '공개 요금 미확인', waterDetails: '온천수 자세히', color: '물빛', flow: '원천 방류식', kindDetail: '당일 시설 또는 공중탕을 선택하면 숙박 조건이 해제됩니다.' },
+  ja: { day_onsen: '日帰り温泉施設', public_bath: '公衆・共同浴場', rate: '公表料金', rateSource: '料金の出典', freeRate: '無料', contribution: '入浴協力金', anyRate: 'すべて', stayRate: '宿泊料金あり', dayRate: '日帰り入浴料あり', daySort: '日帰り入浴料が安い順', maxDay: '日帰り基本入浴料の上限', sourceTemp: '源泉温度', anyTemp: 'すべての温度', sourceNote: '湧出時の温度です。実際の浴槽の温度は施設案内をご確認ください。', qualityHelp: '複数選ぶと、いずれかの泉質に該当する施設を表示します。', contact: '公式サイトで料金を確認', facilitySource: '施設の出典を確認', noPhoto: '施設写真未登録', unavailable: '利用不可', noRate: '公表料金未確認', waterDetails: '泉質の詳細', color: '湯の色', flow: '源泉かけ流し', kindDetail: '日帰り温泉施設・共同浴場を選ぶと宿泊条件が解除されます。' },
+  en: { day_onsen: 'Day-use spa', public_bath: 'Public or communal bath', rate: 'Published rates', rateSource: 'Rate source', freeRate: 'Free', contribution: 'Suggested bathing contribution', anyRate: 'Show all', stayRate: 'With an overnight rate', dayRate: 'With a day-bath fee', daySort: 'Lowest day-bath fee', maxDay: 'Maximum base day-bath fee', sourceTemp: 'Spring source temperature', anyTemp: 'Any temperature', sourceNote: 'Measured at the spring source. Check with the facility for the bath temperature.', qualityHelp: 'Selecting multiple types shows facilities that match any of them.', contact: 'Check rates on the official site', facilitySource: 'View the facility source', noPhoto: 'Facility photo unavailable', unavailable: 'Unavailable', noRate: 'Published rate unconfirmed', waterDetails: 'Spring water details', color: 'Water color', flow: 'Free-flowing spring water', kindDetail: 'Choosing a day-use spa or public bath clears the overnight requirement.' }
+}[LANG];
+const tempBands = { cool: '< 25 °C', warm: '25–<34 °C', hot: '34–<42 °C', veryHot: '≥ 42 °C' };
+
 document.body.insertAdjacentHTML('afterbegin', (() => {
   const U = UI, R = U.rail, H = U.home, ic = (id) => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const flag = (k) => `<label class="rowopt"><input type="checkbox" name="f" value="${k}"><span class="t">${U.label[k]}</span><span class="n" data-n="${k}"></span></label>`;
@@ -369,7 +376,7 @@ document.body.insertAdjacentHTML('afterbegin', (() => {
         <select name="region" aria-label="${R.areaAria}" id="regionSel"></select>
       </section>
       <section class="fbox">
-        <h3>${ic('cal')}${R.kind}</h3><label for="kindSel">${R.kindLabel}</label><select id="kindSel" name="kind"><option value="ryokan">${R.ryokan}</option><option value="hotel">${R.hotel}</option><option value="all">${R.all}</option></select><p class="map-help">${R.kindHelp}</p><h3>${R.use}</h3>
+        <h3>${ic('cal')}${R.kind}</h3><label for="kindSel">${R.kindLabel}</label><select id="kindSel" name="kind"><option value="ryokan">${R.ryokan}</option><option value="hotel">${R.hotel}</option><option value="day_onsen">${EXPLORE.day_onsen}</option><option value="public_bath">${EXPLORE.public_bath}</option><option value="all">${R.all}</option></select><p class="map-help">${EXPLORE.kindDetail}</p><h3>${R.use}</h3>
         <div class="tog2">${tog('day')}${tog('stay', true)}</div>
       </section>
       <section class="fbox">
@@ -380,7 +387,11 @@ document.body.insertAdjacentHTML('afterbegin', (() => {
         <h3>${ic('drop')}${R.water}</h3>
         <label class="rowopt lead"><input type="checkbox" name="f" value="flow"><span class="t">${U.label.flow}</span><span class="n" data-n="flow"></span></label>
         <p class="sub-h">${R.quality}</p>
+        <p class="map-help">${EXPLORE.qualityHelp}</p>
         <div id="qualityBox"></div>
+        <label for="sourceTemp">${EXPLORE.sourceTemp}</label>
+        <select id="sourceTemp" name="sourceTemp"><option value="">${EXPLORE.anyTemp}</option>${Object.entries(tempBands).map(([key, label]) => `<option value="${key}">${label.replace('<', '&lt;')}</option>`).join('')}</select>
+        <p class="map-help">${EXPLORE.sourceNote}</p>
       </section>
       <section class="fbox">
         <h3>${ic('bed')}${R.stayCond}</h3>${flag('solo')}${flag('sudo')}
@@ -390,6 +401,11 @@ document.body.insertAdjacentHTML('afterbegin', (() => {
       </section>
       <section class="fbox">
         <h3>${ic('yen')}${R.budget} <small>${R.budgetSub}</small></h3>
+        <label for="rateKind">${EXPLORE.rate}</label>
+        <select id="rateKind" name="rateKind"><option value="">${EXPLORE.anyRate}</option><option value="stay">${EXPLORE.stayRate}</option><option value="day">${EXPLORE.dayRate}</option></select>
+        <label for="bathMax">${EXPLORE.maxDay}</label>
+        <select id="bathMax" name="bathMax"><option value="">${R.noLimit}</option>${[500, 1000, 1500, 2000, 3000, 5000].map(v => `<option value="${v}">¥${v.toLocaleString(U.loc)}</option>`).join('')}</select>
+        <label for="dayMax">${U.det.tile.stay}</label>
         <output id="budgetOut" for="dayMax">${R.noLimit}</output>
         <input type="range" id="dayMax" name="dayMax" min="5000" max="101000" step="1000" value="101000" aria-label="${R.budgetAria}">
         <div class="ends"><span>${R.low}</span><span>${R.noLimit}</span></div><p class="map-help">${R.budgetHelp}</p>
@@ -406,7 +422,7 @@ document.body.insertAdjacentHTML('afterbegin', (() => {
         <h2 id="results-h">${U.results.before}<span id="count">…</span>${U.results.after}</h2>
         <ul id="chips" class="chips" aria-label="${U.results.chips}"></ul>
         <label class="sort"><span class="vh">${U.results.sort}</span>
-          <select id="sort"><option value="">${U.results.byFeature}</option><option value="name">${U.results.byName}</option><option value="price">${U.results.byPrice}</option><option value="open">${U.results.byOpen}</option></select>
+          <select id="sort"><option value="">${U.results.byFeature}</option><option value="name">${U.results.byName}</option><option value="price">${U.results.byPrice}</option><option value="day-price">${EXPLORE.daySort}</option><option value="open">${U.results.byOpen}</option></select>
         </label>
       </div>
       <p id="catalog-state" class="catalog-state" role="status" hidden></p>

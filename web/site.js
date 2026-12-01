@@ -31,6 +31,18 @@ const tempShort = (s) => {
   return m ? m.map((v) => v.replace(/^約/, UI.det.tile.approx)).join(', ') : null;
 };
 
+// 원문에 ℃ 단위가 있는 원천 온도만 사용한다. 범위는 겹치는 온도 구간에 포함한다.
+function springTemps(value) {
+  const text = String(value || '').normalize('NFKC');
+  return Array.from(text.matchAll(/(\d+(?:\.\d+)?)(?:\s*(?:~|[〜～–—-])\s*(\d+(?:\.\d+)?))?\s*°C/gi), ([, a, b]) =>
+    [Math.min(+a, +(b || a)), Math.max(+a, +(b || a))]);
+}
+const temperatureLimits = { cool: [0, 25], warm: [25, 34], hot: [34, 42], veryHot: [42, Infinity] };
+const tempMatches = (f, key) => {
+  const [low, high] = temperatureLimits[key];
+  return f.sourceTemps.some(([a, b]) => a < high && b >= low);
+};
+
 // 공식 사이트 가격(data/prices.json). DB 가격이 없을 때만 쓰며(단위를 섞지 않는다), 90일 넘으면 "오래된 가격" 표시, 360일 넘으면 숨긴다.
 const OP = typeof ONSEN_PRICES === 'undefined' ? { items: {}, stats: {} } : ONSEN_PRICES;
 const BASIS_KEY = { '1泊2食': 'm2', '1泊朝食/夕食付': 'm1', '素泊まり': 'room', '1名1泊(食事条件不明)': 'unk' };
@@ -65,8 +77,9 @@ const makeFacility = (r) => {
   const region = (D.prefs[r.pref] || [-1])[0];
   const official = r.src === 'official';
   const x = EXTRA[String(r.id)] || {};
-  const dayPriceMatch = String(r.dayP || '').match(/^([\d,]+)(?:\s*[~〜～-]\s*[\d,]+)?$/);
-  const dayPrice = dayPriceMatch ? +dayPriceMatch[1].replace(/,/g, '') : null;
+  const dayPriceMatch = String(r.dayP ?? '').trim().match(/^[¥￥]?([\d,]+)(?:\s*[~〜～–-]\s*[¥￥]?[\d,]+)?$/);
+  const dayPrice = dayPriceMatch ? +dayPriceMatch[1].replace(/,/g, '') : /^(?:無料|free)$/i.test(r.dayP || '') ? 0 : null;
+  const useDBDay = x.dayPrice === undefined || (dayPrice != null && r.dayPChecked && r.dayPChecked > (x.checked || ''));
   const dbStay = Number.isFinite(r.stayPricePerPerson) && r.stayPricePerPerson > 0 ? r.stayPricePerPerson : null;
   const off = dbStay == null ? pickOff(r) : null;
   const hasRooms = r.rooms && r.rooms !== '0室';
@@ -76,16 +89,17 @@ const makeFacility = (r) => {
     x,
     kind: r.kind || 'unknown', id: String(r.id),
     name: LANG === 'ko' ? r.n : LANG === 'ja' ? (r.jp || UI.unk) : (roman || r.jp || UI.unk),
+    nameKo: r.n,
     alt: LANG === 'ko' ? r.jp : LANG === 'en' && roman ? r.jp : '', // 이름 아래 작은 일본어 표기
     area: r.a, areaName: areaName(r.a), address: r.address, pref: r.pref, prefName: prefName(r.pref), region, regionName: regionName(region),
     blurb: tr(r.b), img, shots: (PHOTOS[img]?.shots || []).filter((shot) => LOCAL_PHOTOS[shot[0]]), hp: r.hp,
     official, srcUrl: official ? r.srcUrl : SPA(r.id), checked: r.checked || CHECKED,
-    monHours: monitorHours(r), day: x.dayStatus || yn(r.day), dayPrice: x.dayPrice === undefined ? dayPrice : x.dayPrice, dayPriceRange: x.dayPrice === undefined && /[~〜～-]/.test(r.dayP || ''), dayHours: tr(x.dayHours === undefined ? (r.dayH || '').replace(/～/g, '~') : x.dayHours), dayNote: tr(x.dayNote || r.dayNote),
-    stay: x.stayStatus || (r.stay ? yn(r.stay) : hasRooms ? 'y' : 'u'), rooms: /\d/.test(r.rooms || '') ? r.rooms.match(/\d+/)[0] : null, stayP: tr(r.stayP), stayPrice: dbStay ?? off?.from ?? null, off, stayPriceNote: priceNote(r),
+    monHours: monitorHours(r), day: x.dayStatus || yn(r.day), dayPrice: useDBDay ? dayPrice : x.dayPrice, dayPriceRange: useDBDay && /[~〜～–-]/.test(r.dayP || ''), dayChecked: useDBDay ? (r.dayPChecked || r.operationChecked) : '', daySource: r.dayPSource || r.srcUrl, dayContribution: useDBDay && r.dayPKind === 'contribution', dayHours: tr(x.dayHours === undefined ? (r.dayH || '').replace(/～/g, '~') : x.dayHours), dayNote: tr(x.dayNote || r.dayNote),
+    stay: x.stayStatus || (r.stay ? yn(r.stay) : hasRooms ? 'y' : 'u'), rooms: /\d/.test(r.rooms || '') ? r.rooms.match(/\d+/)[0] : null, stayP: tr(r.stayP), stayPrice: dbStay ?? off?.from ?? null, off, stayPriceNote: priceNote(r), stayChecked: r.stayPriceChecked, staySource: r.srcUrl,
     open: x.openStatus || cnt(r.open), openN: x.openStatus ? null : num(r.open), priv: x.privStatus || cnt(r.priv), privN: x.privStatus ? null : num(r.priv), room: x.roomCount ? 'y' : cnt(r.room), roomN: x.roomCount || num(r.room),
-    flow: yn(r.flow), qualityKeys: (r.q || '').split(',').map((s) => s.trim()).filter(Boolean), quality: list(r.q, D.qual), colors: list(r.color, D.color), temp: r.temp || null, place: r.place ? (LANG === 'ja' ? r.place : D.place[r.place]?.[LANG] || null) : null,
+    flow: yn(r.flow), qualityKeys: (r.q || '').split(/[,、，]/).map((s) => s.trim()).filter(Boolean), quality: list(r.q?.replace(/[、，]/g, ','), D.qual), colors: list(r.color, D.color), temp: r.temp || null, place: r.place ? (LANG === 'ja' ? r.place : D.place[r.place]?.[LANG] || null) : null,
     solo: yn(r.solo), sudo: yn(r.sudo), card: yn(r.card), cardText: r.card, shuttle: yn(r.shuttle), shuttleText: r.shuttle,
-    tempS: tempShort(r.temp),
+    tempS: tempShort(r.temp), sourceTemps: springTemps(r.temp),
     hay: norm([r.n, r.jp, r.name_en, roman, r.a, r.area_ja, r.area_en, D.areaJa[r.a], D.areaEn[r.a], r.pref, D.prefs[r.pref]?.[1], D.prefs[r.pref]?.[2], (D.regions[region] || []).join(' ')].map(unesc).join(' ')),
     park: yn(r.park), ci: r.ci, co: r.co, closed: tr(r.closed), towel: tr(r.towel), mixed: tr(r.mixed), pay: tr(r.pay), over: tr(r.over),
   };
@@ -108,7 +122,6 @@ function refStay(f) {
   return pool.length >= 3 ? { yen: Math.round(medianOf(pool) / 100) * 100, n: pool.length, scope } : null;
 }
 const refText = (f) => { const x = refStay(f); return x ? UI.refStay(fx.rate ? conv(x.yen) : yen(x.yen), x.n, x.scope) : ''; };
-const refLine = (f) => { const t = refText(f); return t ? `<p class="price ref"><small>${t}</small></p>` : ''; };
 
 const LABEL = UI.label;
 const NO_LIMIT = 101000; // 예산 슬라이더의 오른쪽 끝 = 제한 없음
@@ -151,7 +164,7 @@ const conv = (n) => UI.conv$(n, fx.rate);
 const money = (n, up = '') => fx.rate ? `<b>${UI.approx(conv(n))}${up}</b><i>${yen(n)}${up}</i>` : `<b>${yen(n)}${up}</b>`;
 const moneyText = (n, up = '') => (fx.rate ? UI.approx(conv(n)) : yen(n)) + up;
 const stayMoney = (f) => money(f.stayPrice, f.off ? '〜' : '');
-const dayMoney = (f) => money(f.dayPrice, f.dayPriceRange ? '〜' : '');
+const dayMoney = (f) => f.dayPrice === 0 ? `<b>${EXPLORE.freeRate}</b>` : money(f.dayPrice, f.dayPriceRange ? '〜' : '');
 const basisText = (f) => f.off ? UI.px.basis[f.off.basis] : '';
 const oldTag = (f) => f.off?.old ? ` <em class="old">${UI.px.old}</em>` : '';
 const offSrcLink = (f) => `<a href="${escQ(f.off.src)}" target="_blank" rel="noopener noreferrer">${f.off.assoc ? UI.px.srcAssoc(escQ(f.off.domain)) : f.off.mon ? UI.px.srcMon : UI.px.srcOfficial}<span class="vh">${UI.newWin}</span></a>`;
@@ -285,7 +298,7 @@ function criteria() {
   const d = new FormData(form);
   const max = +d.get('dayMax') || NO_LIMIT;
   const q = state.q.trim();
-  return { rg: state.rg, q, qt: norm(q).split(/\s+/).filter(Boolean), kind: d.get('kind') || 'ryokan', pref: d.get('pref') || '', area: (d.get('region') || '').slice(2), flags: d.getAll('f'), quality: d.getAll('quality'), dayMax: max >= NO_LIMIT ? 0 : max, unp: d.get('unp') != null };
+  return { rg: state.rg, q, qt: norm(q).split(/\s+/).filter(Boolean), kind: d.get('kind') || 'ryokan', pref: d.get('pref') || '', area: (d.get('region') || '').slice(2), flags: d.getAll('f'), quality: d.getAll('quality'), sourceTemp: d.get('sourceTemp'), rateKind: d.get('rateKind'), bathMax: +d.get('bathMax'), dayMax: max >= NO_LIMIT ? 0 : max, unp: d.get('unp') != null };
 }
 
 // 조건별 판정('y'/'n'/'u')을 모은다. 모두 'y'인 시설만 결과에 든다.
@@ -293,10 +306,15 @@ function criteria() {
 function judge(f, c) {
   const out = c.flags.map((k) => f[k]);
   if (c.quality.length) out.push(!f.quality.length ? 'u' : c.quality.some((q) => f.quality.includes(q)) ? 'y' : 'n');
+  if (c.sourceTemp) out.push(tempMatches(f, c.sourceTemp) ? 'y' : 'n');
+  if (c.rateKind === 'stay') out.push(stayShown(f) ? 'y' : 'n');
+  if (c.rateKind === 'day') out.push(dayShown(f) ? 'y' : 'n');
+  if (c.bathMax) out.push(dayShown(f) && f.dayPrice <= c.bathMax ? 'y' : 'n');
   return out;
 }
 const priceOk = (f, c) => !c.dayMax || (f.stay === 'n' ? false : f.stayPrice == null ? c.unp : f.stayPrice <= c.dayMax);
-const hasPrice = (f) => f.stayPrice != null || f.dayPrice != null; // '가격 있는 곳만' 칩은 숙박·당일 중 하나라도 있으면 센다. 가격 슬라이더·정렬은 숙박 가격만 쓴다.
+const stayShown = (f) => f.stay !== 'n' && f.stayPrice != null;
+const hasPrice = (f) => stayShown(f) || dayShown(f); // '가격 있는 곳만' 칩은 숙박·당일 중 하나라도 있으면 센다. 가격 슬라이더·정렬은 숙박 가격만 쓴다.
 const dayShown = (f) => f.day !== 'n' && f.dayPrice != null; // 당일 입욕 가격은 숙박 가격과 섞지 않고 따로 라벨을 붙여 보인다
 const stayNp = (f) => f.stay !== 'n' && f.stayPrice == null && dayShown(f); // 숙박 가격만 비고 당일 가격이 있으면 '가격 미공개' 대신 '숙박 요금 미공개'
 
@@ -304,6 +322,39 @@ const stayNp = (f) => f.stay !== 'n' && f.stayPrice == null && dayShown(f); // �
 const WATER_SLUG = { '単純温泉': 'w-simple', '二酸化炭素泉': 'w-co2', '塩化物泉': 'w-chloride', '炭酸水素塩泉': 'w-bicarbonate', '硫酸塩泉': 'w-sulfate', '含鉄泉': 'w-iron', '硫黄泉': 'w-sulfur', '酸性泉': 'w-acidic', '放射能泉': 'w-radioactive', '含よう素泉': 'w-iodine' };
 const waterLink = (key, label) => WATER_SLUG[key] ? `<a class="wt" href="${UI.href.water}#${WATER_SLUG[key]}" target="_blank" rel="noopener">${label}<span class="vh">${UI.newWin}</span></a>` : label;
 const qualityLinks = (f, n) => f.quality.slice(0, n).map((label, i) => waterLink(f.qualityKeys[i], label));
+
+const springNames = {
+  '単純温泉': ['용존 성분이 적은 원천수', '溶存成分の少ない源泉', 'Low dissolved-mineral content'],
+  '二酸化炭素泉': ['물에 녹은 이산화탄소', '水に溶けた二酸化炭素', 'Dissolved carbon dioxide'],
+  '塩化物泉': ['염화물이 주요 성분', '塩化物が主成分', 'Chloride is a principal ion'],
+  '炭酸水素塩泉': ['탄산수소염이 주요 성분', '炭酸水素塩が主成分', 'Bicarbonate is a principal ion'],
+  '硫酸塩泉': ['황산염이 주요 성분', '硫酸塩が主成分', 'Sulfate is a principal ion'],
+  '含鉄泉': ['녹아 있는 철 성분', '水に溶けた鉄分', 'Dissolved iron'],
+  '硫黄泉': ['황 성분이 포함된 원천수', '硫黄成分を含む源泉', 'Contains sulfur compounds'],
+  '酸性泉': ['산도가 높은 원천수', '酸性の源泉', 'Acidic spring water'],
+  '放射能泉': ['자연적으로 라돈 성분을 함유', '天然のラドンを含む源泉', 'Contains naturally occurring radon'],
+  '含よう素泉': ['요오드화물 성분', 'ヨウ化物を含む源泉', 'Contains iodide']
+};
+function springDetails(f) {
+  if (!f.quality.length && !f.tempS && !f.colors.length && f.flow === 'u') return '';
+  const language = {ko: 0, ja: 1, en: 2}[LANG];
+  const kinds = f.quality.map((label, i) => {
+    const key = f.qualityKeys[i];
+    const description = springNames[key]?.[language];
+    return `<li>${waterLink(key, label)}${description ? `<small>${description}</small>` : ''}</li>`;
+  }).join('');
+  const fields = [
+    row(EXPLORE.sourceTemp, f.tempS ? `${f.tempS} <small>${EXPLORE.sourceNote}</small>` : ''),
+    row(EXPLORE.color, f.colors.join(' · ')),
+    row(EXPLORE.flow, v3(f.flow, UI.row.flowYes, UI.row.flowNo))
+  ].join('');
+  return `<section class="spring-info" aria-label="${EXPLORE.waterDetails}">
+    <h4>${EXPLORE.waterDetails}</h4>
+    ${kinds ? `<ul class="spring-types">${kinds}</ul>` : ''}
+    ${fields ? `<dl class="check">${fields}</dl>` : ''}
+    <a href="${UI.href.water}">${UI.nav.water}</a>
+  </section>`;
+}
 
 const tags = (f) => [
   f.open === 'y' && LABEL.open, f.priv === 'y' && LABEL.priv, f.room === 'y' && LABEL.room,
@@ -323,7 +374,11 @@ const factsLine = (f) => {
 
 // 공식 사이트 주소(운영 확인용으로 바꿔 둔 시설·http 아닌 값은 제외)
 const officialHref = (f) => !f.x.hideBooking && /^https?:\/\//.test(f.hp || '') ? f.hp : '';
-const officialLink = (f, cls) => officialHref(f) ? `<a class="${cls}" href="${officialHref(f)}" target="_blank" rel="noopener noreferrer">${ic('out')}${UI.det.official}<span class="vh">${UI.newWin}</span></a>` : '';
+const officialLink = (f, cls, label = UI.det.official) => officialHref(f) ? `<a class="${cls}" href="${officialHref(f)}" target="_blank" rel="noopener noreferrer">${ic('out')}${label}<span class="vh">${UI.newWin}</span></a>` : '';
+const cardRateLink = (f) => officialLink(f, 'card-off', hasPrice(f) ? UI.det.official : EXPLORE.contact) ||
+  (!hasPrice(f) && f.official && /^https?:\/\//.test(f.srcUrl || '')
+    ? `<a class="card-off" href="${f.srcUrl}" target="_blank" rel="noopener noreferrer">${ic('out')}${EXPLORE.facilitySource}<span class="vh">${UI.newWin}</span></a>`
+    : '');
 const heart = (f, withText) => `<button type="button" class="fav${withText ? ' txt' : ''}" data-fav="${f.id}" aria-pressed="${favs.has(f.id)}" aria-label="${UI.favAria(f.name)}" title="${UI.favAria(f.name)}">${ic('heart')}${withText ? `<span>${UI.fav}</span>` : ''}</button>`;
 
 // 사진이 없는 시설: 같은 4열 격자 안의 낮은 카드(이름순 유지). 한 줄에는 아는 값만 보이고, "미확인" 안내는 목록 위에 한 번(#npNote)과 서랍에 있다.
@@ -342,6 +397,7 @@ const CARD_FACTS = {
 }[LANG];
 function cardFacts(f) {
   const [stay, dayFee, hours, unknown] = CARD_FACTS;
+  const dayLabel = f.dayContribution ? EXPLORE.contribution : dayFee;
   const unknownValue = `<span class="card-fact-unknown">${unknown}</span>`;
   const mon = f.monHours?.label === 'day' ? f.monHours : null;
   const evidence = (source, label) => source
@@ -352,39 +408,32 @@ function cardFacts(f) {
   const hoursValue = f.dayHours || mon?.text || unknownValue;
   let stayDetail = '';
   if (f.off) stayDetail = `<small>${basisText(f)}</small>` + evidence(f.off, f.off.assoc ? UI.px.srcAssocShort : UI.px.srcOfficial);
-  else if (f.stayPrice != null) stayDetail = `<small>${UI.stayBasis}</small>`;
+  else if (f.stayPrice != null) stayDetail = `<small>${UI.stayBasis}</small>` + evidence(f.stayChecked && f.staySource ? {checked:f.stayChecked, src:f.staySource} : null, EXPLORE.rateSource);
   else {
     const reference = refText(f);
     if (reference) stayDetail = `<small>${reference}</small>`;
   }
-  if (f.stay === 'n' && f.day === 'n') return '';
-  return `<dl class="card-facts">
-    ${f.stay !== 'n' ? item(stay, stayValue, stayDetail) : ''}
-    ${f.day !== 'n' ? item(dayFee, dayValue) + item(hours, hoursValue, !f.dayHours ? evidence(mon, UI.px.srcOfficial) : '') : ''}
+  const unavailable = `<span class="card-fact-unknown">${EXPLORE.unavailable}</span>`;
+  const rateLink = f.dayChecked && /^https?:\/\//.test(f.daySource || '') ? {checked: f.dayChecked, src: f.daySource} : null;
+  return `<dl class="card-facts">${f.shots.length && !hasPrice(f) ? `<div class="card-rate-status"><dt>${EXPLORE.rate}</dt><dd>${EXPLORE.noRate}</dd></div>` : ''}
+    ${f.stay !== 'n' ? item(stay, stayValue, stayDetail) : f.shots.length ? item(stay, unavailable) : ''}
+    ${f.day !== 'n' ? item(dayLabel, dayValue, dayShown(f) ? evidence(rateLink, EXPLORE.rateSource) : '') + item(hours, hoursValue, !f.dayHours ? evidence(mon, UI.px.srcOfficial) : '') : f.shots.length ? item(dayLabel, unavailable) : ''}
   </dl>`;
 }
-function compactCard(f) {
-  const sel = state.sel === f.id;
-  const known = [f.stayPrice != null && f.stay !== 'n' && `${UI.stayShort} ${moneyText(f.stayPrice, f.off ? '〜' : '')} (${f.off ? basisText(f) : UI.stayBasis})`, dayShown(f) ? `${UI.dayPriceLabel} ${moneyText(f.dayPrice, f.dayPriceRange ? '〜' : '')}` : f.day === 'y' && UI.dayNoPrice, stayNp(f) && UI.noStayPrice, refText(f), UI.det.checkedOn(f.checked)].filter(Boolean).join(' · ');
-  return `
-  <article class="card nophoto-card${sel ? ' sel' : ''}" data-id="${f.id}">
-    <span class="np-chip" aria-hidden="true">${ic('onsen')}<b>${prefChip(f)}</b></span>
-    <div class="body">
-      <h3><button type="button" class="pick" aria-expanded="${sel}" data-pick="${f.id}">${f.name}</button></h3>
-      <p class="loc">${f.areaName}</p>
-      <p class="np-line">${known}</p>
-      ${cardFacts(f)}
-      ${officialLink(f, 'card-off')}
-    </div>
-    <div class="side">${heart(f)}</div>
-  </article>`;
-}
 function card(f) {
-  if (!f.shots.length) return compactCard(f);
   const sel = state.sel === f.id;
+  const first = f.shots[0];
+  let banner = `<div class="ph card-no-photo"><span>${ic('onsen')}${EXPLORE.noPhoto}</span></div>`;
+  if (first) {
+    const src = shotUrl(first, 500);
+    // Wikimedia 직접 요청은 공용 썸네일 크기만 지원한다.
+    const sizes = /^https:\/\/upload\.wikimedia\.org\//.test(src)
+      ? ` srcset="${shotUrl(first, 330)} 330w, ${src} 500w, ${shotUrl(first, 960)} 960w" sizes="auto, (max-width: 485px) 100vw, (max-width: 900px) 50vw, 260px"` : '';
+    banner = `<div class="ph"><img class="pic" data-photo-kind="${first[3]?.kind || 'unknown'}" src="${src}"${sizes} width="500" height="313" alt="${photoAlt(f, first)}" loading="lazy" decoding="async">${f.shots.length > 1 ? `<span class="pcount">${ic('photo')}${f.shots.length}</span>` : ''}${coverageLabel(first)}</div>${coverageCredit(first)}`;
+  }
   return `
   <article class="card${sel ? ' sel' : ''}" data-id="${f.id}">
-    <div class="ph"><img class="pic" data-photo-kind="${f.shots[0][3]?.kind || 'unknown'}" src="${shotUrl(f.shots[0], 500)}" width="500" height="375" alt="${photoAlt(f, f.shots[0])}" loading="lazy" decoding="async">${f.shots.length > 1 ? `<span class="pcount">${ic('photo')}${f.shots.length}</span>` : ''}${coverageLabel(f.shots[0])}<small class="card-credit" hidden>${photoCredit(f.shots[0])}</small></div>${coverageCredit(f.shots[0])}
+    ${banner}
     <div class="body">
       ${badges(f)}
       <h3><button type="button" class="pick" aria-expanded="${sel}" data-pick="${f.id}">${f.name}</button></h3>
@@ -394,11 +443,11 @@ function card(f) {
       ${f.x.notice ? `<p class="why">${UI.notice}</p>` : ''}
       <ul class="tags">${tags(f)}</ul>
       ${cardFacts(f)}
-      ${officialLink(f, 'card-off') ? officialLink(f, 'card-off') + `<small class="off-note">${UI.px.book}</small>` : ''}
+      ${cardRateLink(f)}
     </div>
     <div class="side">
       ${heart(f)}
-      <div class="prices">${f.stayPrice != null && f.stay !== 'n' ? `<p class="price"><small>${f.off ? basisText(f) : UI.priceSmall}</small>${stayMoney(f)}${f.off ? (f.off.old ? `<small class="old">${UI.px.old}</small>` : '') : f.stayPriceNote ? `<small>${UI.seeDetail}</small>` : ''}</p>` : f.stay !== 'n' ? `<p class="price noprice"><small>${stayNp(f) ? UI.noStayPrice : UI.noPrice}</small></p>${refLine(f)}` : ''}${dayShown(f) ? `<p class="price day"><small>${UI.dayPriceLabel}</small>${dayMoney(f)}</p>` : ''}</div>
+
     </div>
   </article>`;
 }
@@ -522,7 +571,7 @@ function detailHtml(f) {
   const bathLines = bathInfo(f);
   const tiles = [
     [TL.stay, f.stay === 'n' ? `<span class="tv-t">${TL.noStay}</span>` : f.stayPrice != null ? stayMoney(f) : stayNp(f) ? `<span class="nc">${TL.stayNp}</span>` : nc, f.stay !== 'n' && f.stayPrice != null ? (f.off ? basisText(f) : TL.stayUnit) : ''],
-    [TL.day, f.day === 'n' ? `<span class="tv-t">${TL.noDay}</span>` : f.dayPrice != null ? dayMoney(f) : nc, f.day === 'n' ? '' : f.dayHours || ''],
+    [f.dayContribution ? EXPLORE.contribution : TL.day, f.day === 'n' ? `<span class="tv-t">${TL.noDay}</span>` : f.dayPrice != null ? dayMoney(f) : nc, f.day === 'n' ? '' : f.dayHours || ''],
     [TL.water, f.quality.length ? `<span class="tv-t">${qualityLinks(f, 99).join(' · ')}</span>` : nc, temp ? TL.temp(temp) : `${R.temp} ${T.nc}`],
     [TL.bath, bathLines.length ? `<span class="tv-t">${bathLines.map((l) => `<span>${l}</span>`).join('')}</span>` : nc, ''],
   ];
@@ -554,9 +603,6 @@ function detailHtml(f) {
     row(R.open, f.open === 'u' ? unk : f.open === 'n' ? UI.hasNot : f.openN ? UI.cnt(f.openN) : UI.has),
     row(R.priv, f.priv === 'u' ? unk : f.priv === 'n' ? UI.hasNot : f.privN ? UI.cnt(f.privN) : UI.has),
     row(R.room, f.room === 'u' ? unk : f.room === 'n' ? UI.hasNot : f.roomN ? UI.roomCnt(f.roomN) : UI.has),
-    row(R.flow, v3(f.flow, R.flowYes, R.flowNo)),
-    row(R.color, f.colors.length ? f.colors.join(', ') : unk),
-    row(R.temp, temp ? `${temp} <small>${R.tempNote}</small>` : unk),
     f.stay !== 'n' ? row(R.solo, v3(f.solo, UI.can, UI.cannot)) + row(R.sudo, v3(f.sudo, UI.can, UI.cannot)) + row(R.ci, f.ci ? `${f.ci} / ${f.co}` : unk) : '',
     row(R.park, v3(f.park)),
   ].join('');
@@ -598,6 +644,7 @@ function detailHtml(f) {
   ${noPrice ? sitesHtml : ''}
   ${gallery(f)}
   ${allUnconfirmed ? `<p class="tiles-none">${T.allUnconf(checkedDay)}</p>` : `<ul class="tiles">${tileHtml}</ul>`}
+  ${springDetails(f)}
   ${tnotes ? `<ul class="tnotes">${tnotes}</ul>` : ''}
   ${refAvg}
   ${notice ? `<p class="notice">${notice} <small>${P.checkedParen(x.checked)}</small></p>` : ''}
@@ -685,6 +732,9 @@ function chips(c) {
   c.flags.forEach((k) => items.push([`f:${k}`, LABEL[k]]));
   c.quality.forEach((q) => items.push([`quality:${q}`, q]));
   if (c.dayMax) items.push(['dayMax', UI.chip.price(moneyText(c.dayMax))]);
+  if (c.bathMax) items.push(['bathMax', `${EXPLORE.maxDay} ¥${c.bathMax.toLocaleString(UI.loc)}`]);
+  if (c.rateKind) items.push(['rateKind', c.rateKind === 'stay' ? EXPLORE.stayRate : EXPLORE.dayRate]);
+  if (c.sourceTemp) items.push(['sourceTemp', `${EXPLORE.sourceTemp} ${escQ(tempBands[c.sourceTemp])}`]);
   if (c.dayMax && !c.unp) items.push(['unp', UI.chip.noUnp]);
   if (state.photo) items.push(['photo', UI.chip.photo]);
   if (state.priced) items.push(['priced', UI.chip.priced]);
@@ -695,7 +745,8 @@ function chips(c) {
 
 let lastSel = null;
 // 현재 주소(?q·rg·pref·area·kind, #facility-id)를 조건과 맞춘다. 언어를 바꿔도 같은 조건이 이어진다. 이름 외의 다른 주소 매개변수와 #results 같은 앵커는 건드리지 않는다.
-const URL_KEYS = ['q', 'rg', 'pref', 'area', 'kind'];
+const extraFilters = { bath: 'bathMax', rates: 'rateKind', temp: 'sourceTemp' };
+const URL_KEYS = ['q', 'rg', 'pref', 'area', 'kind', ...Object.keys(extraFilters)];
 function writeUrl(c) {
   try {
     const qs = new URLSearchParams(location.search);
@@ -705,6 +756,7 @@ function writeUrl(c) {
     if (c.pref) qs.set('pref', c.pref);
     if (c.area) qs.set('area', c.area);
     if (c.kind !== 'ryokan') qs.set('kind', c.kind);
+    for (const [key, name] of Object.entries(extraFilters)) if (c[name]) qs.set(key, c[name]);
     const hash = state.sel ? '#facility-' + state.sel : /^#facility-/.test(location.hash) ? '' : location.hash;
     const next = location.pathname + (qs.toString() ? '?' + qs.toString().replace(/\bnointro=(&|$)/, 'nointro$1') : '') + hash;
     if (next !== location.pathname + location.search + location.hash) history.replaceState(null, '', next);
@@ -730,8 +782,12 @@ function restoreFromUrl() {
   const area = params.get('area');
   if (area && FAC.some((f) => f.area === area)) { form.elements.region.value = areaOpt(area); any = true; }
   const kind = params.get('kind');
-  if (['ryokan', 'hotel', 'all'].includes(kind)) { form.elements.kind.value = kind; if (kind === 'all') form.querySelector('input[name="f"][value="stay"]').checked = false; any = true; }
+  if ([...form.elements.kind.options].some(o => o.value === kind)) { form.elements.kind.value = kind; if (['all', 'day_onsen', 'public_bath'].includes(kind)) form.querySelector('input[name="f"][value="stay"]').checked = false; any = true; }
   else if (q) { form.elements.kind.value = 'all'; form.querySelector('input[name="f"][value="stay"]').checked = false; state.wide = true; } // 이름 검색이 기본 '숙박·료칸' 조건 때문에 당일 시설을 조용히 숨기지 않게
+  for (const [key, name] of Object.entries(extraFilters)) {
+    const field = form.elements[name], value = params.get(key);
+    if (value && [...field.options].some(o => o.value === value)) { field.value = value; any = true; }
+  }
   const m = /^#facility-([\w-]{1,80})$/.exec(hash);
   if (m && FAC.some((f) => f.id === m[1])) { state.sel = state.link = m[1]; any = true; }
   syncHero();
@@ -819,6 +875,7 @@ function render() {
   $('#seeResults').textContent = UI.rail.show(hit.length.toLocaleString(UI.loc));
   const key = $('#sort').value;
   if (key === 'price') hit.sort((a, b) => (a.stayPrice ?? Infinity) - (b.stayPrice ?? Infinity));
+  else if (key === 'day-price') hit.sort((a, b) => (dayShown(a) ? a.dayPrice : Infinity) - (dayShown(b) ? b.dayPrice : Infinity));
   else if (key === 'open') hit.sort((a, b) => (b.openN ?? -1) - (a.openN ?? -1));
 
   const before = state.sel;
@@ -843,9 +900,10 @@ function render() {
   form.elements.dayMax.style.setProperty('--fill', ((dm - 5000) / (NO_LIMIT - 5000) * 100) + '%');
 
   const E = UI.empty, noFav = state.favOnly && !favs.size, favOut = state.favOnly && favs.size && !hit.length;
-  $('#list').innerHTML = hit.length ? hit.map(card).join('') : `<div class="empty"><strong>${noFav ? E.noFav : E.none}</strong>
+  const emptyHTML = hit.length ? '' : `<div class="empty"><strong>${noFav ? E.noFav : E.none}</strong>
     <p>${noFav ? E.favHow : favOut ? E.favOut(favs.size) : E.tryLoose}</p>
     ${prevSnap && !noFav ? `<button type="button" class="btn" data-undo>${E.undo}</button> ` : ''}${c.q ? `<button type="button" class="btn line" data-chip="q">${UI.px.clearQ}</button> ` : ''}<button type="button" class="btn line" data-clear>${E.clear}</button></div>`;
+  window.onsenRenderList(hit, key, card, emptyHTML);
 
   const f = FAC.find((x) => x.id === state.sel);
   try { detailMap?.remove(); } catch {} // 상세 HTML을 바꾸기 전에 이전 지도를 먼저 정리한다
@@ -867,6 +925,7 @@ function quick({ rg = null, pref = '', area = '', q = '' } = {}) {
   form.elements.kind.value = 'all';
   form.querySelectorAll('input[name="f"], input[name="quality"]').forEach((el) => { el.checked = false; });
   form.elements.dayMax.value = NO_LIMIT;
+  for (const name of ['rateKind', 'bathMax', 'sourceTemp']) form.elements[name].value = '';
   state.favOnly = false; state.photo = state.priced = false; form.elements.unp.checked = true; state.rg = rg; state.q = q; state.sel = null; state.wide = !!q;
   form.elements.pref.value = pref;
   form.elements.region.value = area ? areaOpt(area) : '';
@@ -907,6 +966,7 @@ document.addEventListener('error', (e) => {
   if (img.id === 'heroImg') { img.hidden = true; $('#heroCredit').textContent = UI.hero.failed; return; }
   if (img.closest('.thumbs')) { img.style.visibility = 'hidden'; return; }
   if (!img.matches('.pic, .big')) return;
+  if (img.hasAttribute('srcset') && img.currentSrc && img.currentSrc !== img.src) { img.removeAttribute('srcset'); return; }
   img.hidden = true;
   const message = document.createElement('div');
   message.className = `image-failure ${img.classList.contains('big') ? 'big' : 'pic'}`;
@@ -974,6 +1034,7 @@ document.addEventListener('click', (e) => {
     else if (k === 'pref') { form.elements.pref.value = ''; form.elements.region.value = ''; }
     else if (k === 'region') form.elements.region.value = '';
     else if (k === 'dayMax') form.elements.dayMax.value = NO_LIMIT;
+    else if (['rateKind', 'bathMax', 'sourceTemp'].includes(k)) form.elements[k].value = '';
     else { form.querySelector(`input[name="${k}"][value="${v}"]`).checked = false; if (k === 'f' && v === 'stay') form.elements.kind.value = 'all'; }
     render();
     return;
@@ -998,7 +1059,17 @@ document.addEventListener('click', (e) => {
 });
 
 form.elements.pref.addEventListener('input', () => { form.elements.region.value = ''; state.rg = null; syncHero(); });
-form.addEventListener('input', (e) => { if (e.target.name === 'kind' || (e.target.name === 'f' && e.target.value === 'stay')) state.wide = false; if (e.target.name === 'f' && e.target.value === 'stay' && !e.target.checked) form.elements.kind.value = 'all'; render(); });
+form.addEventListener('input', (e) => {
+  const { name, value, checked } = e.target;
+  if (name === 'kind' || (name === 'f' && value === 'stay')) state.wide = false;
+  if (name === 'kind' && ['day_onsen', 'public_bath'].includes(value)) {
+    form.querySelector('input[name="f"][value="stay"]').checked = false;
+    form.elements.dayMax.value = NO_LIMIT;
+    if (form.elements.rateKind.value === 'stay') form.elements.rateKind.value = '';
+  }
+  if (name === 'f' && value === 'stay' && !checked) form.elements.kind.value = 'all';
+  render();
+});
 form.addEventListener('reset', () => { state.wide = false; state.favOnly = false; state.photo = state.priced = false; state.rg = null; state.q = ''; syncHero(); $('#sort').value = ''; setTimeout(() => { form.elements.kind.value = 'all'; form.querySelector('input[name="f"][value="stay"]').checked = false; render(); }); });
 $('#sort').addEventListener('change', render);
 if (matchMedia('(max-width: 900px)').matches) form.querySelector('details').open = false;
@@ -1006,6 +1077,7 @@ if (matchMedia('(max-width: 900px)').matches) form.querySelector('details').open
 const restored = restoreFromUrl();
 showFx();
 render();
+window.dispatchEvent(new Event('onsen:ready'));
 if (restored) setTimeout(() => { $('#results').scrollIntoView({ behavior: 'auto', block: 'start' }); }, 80);
 loadFx().then(() => { showFx(); render(); });
 // 열려 있는 동안 60분마다(탭이 보일 때), 그리고 오래 숨겨졌다가 다시 보일 때 60분이 지났으면 새로 받아 화면을 갱신한다.
