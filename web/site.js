@@ -95,7 +95,7 @@ const makeFacility = (r) => {
     blurb: tr(r.b), img, shots: (PHOTOS[img]?.shots || []).filter((shot) => LOCAL_PHOTOS[shot[0]]), hp: r.hp,
     official, srcUrl: official ? r.srcUrl : SPA(r.id), checked: r.checked || CHECKED,
     monHours: monitorHours(r), day: x.dayStatus || yn(r.day), dayPrice: useDBDay ? dayPrice : x.dayPrice, dayPriceRange: useDBDay && /[~〜～–-]/.test(r.dayP || ''), dayChecked: useDBDay ? (r.dayPChecked || r.operationChecked) : '', daySource: r.dayPSource || r.srcUrl, dayContribution: useDBDay && r.dayPKind === 'contribution', dayHours: tr(x.dayHours === undefined ? (r.dayH || '').replace(/～/g, '~') : x.dayHours), dayNote: tr(x.dayNote || r.dayNote),
-    stay: x.stayStatus || (r.stay ? yn(r.stay) : hasRooms ? 'y' : 'u'), rooms: /\d/.test(r.rooms || '') ? r.rooms.match(/\d+/)[0] : null, stayP: tr(r.stayP), stayPrice: dbStay ?? off?.from ?? null, off, stayPriceNote: priceNote(r), stayChecked: r.stayPriceChecked, staySource: r.srcUrl,
+    stay: x.stayStatus || (r.stay ? yn(r.stay) : hasRooms ? 'y' : 'u'), rooms: /\d/.test(r.rooms || '') ? r.rooms.match(/\d+/)[0] : null, stayP: tr(r.stayP), stayPrice: dbStay ?? off?.from ?? null, off, stayPriceNote: priceNote(r), stayChecked: r.stayPriceChecked, staySource: r.stayPriceSource || r.srcUrl, stayBasis: dbStay == null ? off?.basis : MON_BASIS[r.stayPriceBasis], stayFrom: dbStay == null ? !!off : r.stayPriceFrom === true,
     open: x.openStatus || cnt(r.open), openN: x.openStatus ? null : num(r.open), priv: x.privStatus || cnt(r.priv), privN: x.privStatus ? null : num(r.priv), room: x.roomCount ? 'y' : cnt(r.room), roomN: x.roomCount || num(r.room),
     flow: yn(r.flow), qualityKeys: (r.q || '').split(/[,、，]/).map((s) => s.trim()).filter(Boolean), quality: list(r.q?.replace(/[、，]/g, ','), D.qual), colors: list(r.color, D.color), temp: r.temp || null, place: r.place ? (LANG === 'ja' ? r.place : D.place[r.place]?.[LANG] || null) : null,
     solo: yn(r.solo), sudo: yn(r.sudo), card: yn(r.card), cardText: r.card, shuttle: yn(r.shuttle), shuttleText: r.shuttle,
@@ -163,9 +163,9 @@ const yen = (n) => '¥' + n.toLocaleString(UI.loc);
 const conv = (n) => UI.conv$(n, fx.rate);
 const money = (n, up = '') => fx.rate ? `<b>${UI.approx(conv(n))}${up}</b><i>${yen(n)}${up}</i>` : `<b>${yen(n)}${up}</b>`;
 const moneyText = (n, up = '') => (fx.rate ? UI.approx(conv(n)) : yen(n)) + up;
-const stayMoney = (f) => money(f.stayPrice, f.off ? '〜' : '');
+const stayMoney = (f) => money(f.stayPrice, f.stayFrom ? '〜' : '');
 const dayMoney = (f) => f.dayPrice === 0 ? `<b>${EXPLORE.freeRate}</b>` : money(f.dayPrice, f.dayPriceRange ? '〜' : '');
-const basisText = (f) => f.off ? UI.px.basis[f.off.basis] : '';
+const basisText = (f) => UI.px.basis[f.stayBasis] || '';
 const oldTag = (f) => f.off?.old ? ` <em class="old">${UI.px.old}</em>` : '';
 const offSrcLink = (f) => `<a href="${escQ(f.off.src)}" target="_blank" rel="noopener noreferrer">${f.off.assoc ? UI.px.srcAssoc(escQ(f.off.domain)) : f.off.mon ? UI.px.srcMon : UI.px.srcOfficial}<span class="vh">${UI.newWin}</span></a>`;
 const monHoursHtml = (f) => { const h = f.monHours; return `${h.text} · ${UI.price.checked(h.checked)} · <a href="${escQ(h.src)}" target="_blank" rel="noopener noreferrer">${UI.px.srcMonShort}<span class="vh">${UI.newWin}</span></a>${h.old ? ` <em class="old">${UI.px.old}</em>` : ''}`; };
@@ -408,7 +408,7 @@ function cardFacts(f) {
   const hoursValue = f.dayHours || mon?.text || unknownValue;
   let stayDetail = '';
   if (f.off) stayDetail = `<small>${basisText(f)}</small>` + evidence(f.off, f.off.assoc ? UI.px.srcAssocShort : UI.px.srcOfficial);
-  else if (f.stayPrice != null) stayDetail = `<small>${UI.stayBasis}</small>` + evidence(f.stayChecked && f.staySource ? {checked:f.stayChecked, src:f.staySource} : null, EXPLORE.rateSource);
+  else if (f.stayPrice != null) stayDetail = `<small>${basisText(f) || UI.stayBasis}</small>` + evidence(f.stayChecked && f.staySource ? {checked:f.stayChecked, src:f.staySource} : null, EXPLORE.rateSource);
   else {
     const reference = refText(f);
     if (reference) stayDetail = `<small>${reference}</small>`;
@@ -570,7 +570,7 @@ function detailHtml(f) {
   // 핵심 4칸
   const bathLines = bathInfo(f);
   const tiles = [
-    [TL.stay, f.stay === 'n' ? `<span class="tv-t">${TL.noStay}</span>` : f.stayPrice != null ? stayMoney(f) : stayNp(f) ? `<span class="nc">${TL.stayNp}</span>` : nc, f.stay !== 'n' && f.stayPrice != null ? (f.off ? basisText(f) : TL.stayUnit) : ''],
+    [TL.stay, f.stay === 'n' ? `<span class="tv-t">${TL.noStay}</span>` : f.stayPrice != null ? stayMoney(f) : stayNp(f) ? `<span class="nc">${TL.stayNp}</span>` : nc, f.stay !== 'n' && f.stayPrice != null ? (basisText(f) || TL.stayUnit) : ''],
     [f.dayContribution ? EXPLORE.contribution : TL.day, f.day === 'n' ? `<span class="tv-t">${TL.noDay}</span>` : f.dayPrice != null ? dayMoney(f) : nc, f.day === 'n' ? '' : f.dayHours || ''],
     [TL.water, f.quality.length ? `<span class="tv-t">${qualityLinks(f, 99).join(' · ')}</span>` : nc, temp ? TL.temp(temp) : `${R.temp} ${T.nc}`],
     [TL.bath, bathLines.length ? `<span class="tv-t">${bathLines.map((l) => `<span>${l}</span>`).join('')}</span>` : nc, ''],
@@ -581,7 +581,8 @@ function detailHtml(f) {
   const tileHtml = tiles.map(([k, v, sub]) => `<li class="tile"><span class="tk">${k}</span><span class="tv">${v}</span>${sub ? `<span class="ts">${sub}</span>` : ''}</li>`).join('');
   const tnotes = [
     f.off && f.stay !== 'n' ? `${basisText(f)} · ${P.checked(f.off.checked)} · ${offSrcLink(f)}${oldTag(f)}` : '',
-    f.stayPriceNote && f.stay !== 'n' ? `${f.stayPriceNote} · ${P.checked(f.checked)}${srcA(f.srcUrl)}` : '',
+    !f.stayPriceNote && !f.off && f.stayChecked && f.staySource && f.stay !== 'n' ? `${P.checked(f.stayChecked)}${srcA(f.staySource)}` : '',
+    f.stayPriceNote && f.stay !== 'n' ? `${f.stayPriceNote} · ${P.checked(f.stayChecked || f.checked)}${srcA(f.staySource)}` : '',
     f.dayNote ? wonize(f.dayNote) : '',
     f.stay !== 'n' && f.stayP ? `${LABEL.stay}: ${wonize(f.stayP)}` : '',
     fx.rate && (f.dayPrice != null || f.stayPrice != null) ? UI.fxNote(fx.when, UI.fxRateText(fx.rate)) + fxOldTag() : '',
