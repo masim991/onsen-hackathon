@@ -21,7 +21,7 @@
   group.innerHTML = `<span>${label}</span><select aria-label="${label}"><option value="index.html" lang="ko">한국어</option><option value="ja.html" lang="ja">日本語</option><option value="en.html" lang="en">English</option></select>`;
   const select = group.querySelector('select');
   select.value = language === 'ko' ? 'index.html' : language === 'ja' ? 'ja.html' : 'en.html';
-  // 언어를 바꿔도 검색어·지역·도도부현·온천지·유형과 열어 둔 시설이 이어지게 한다. 허용 목록에 있는 값만, 형식을 다시 검사해서 싣는다.
+  // 언어를 바꿔도 조건과 열어 둔 시설을 이어 간다.
   const carry = () => {
     const src = new URLSearchParams(location.search), out = new URLSearchParams();
     const q = (src.get('q') || '').replace(/\p{Cc}/gu, '').trim().slice(0, 60);
@@ -32,8 +32,17 @@
     if (pref && typeof DATA_I18N !== 'undefined' && Object.hasOwn(DATA_I18N.prefs, pref)) out.set('pref', pref);
     const area = src.get('area');
     if (area && typeof FAC !== 'undefined' && FAC.some((f) => f.area === area)) out.set('area', area);
-    const kind = src.get('kind');
-    if (['ryokan', 'hotel', 'all'].includes(kind)) out.set('kind', kind);
+    const filters = document.getElementById('filters');
+    if (filters && typeof extraFilters !== 'undefined') {
+      for (const [key, name] of Object.entries({kind:'kind', ...extraFilters})) {
+        const value = src.get(key);
+        if (value && [...filters.elements[name].options].some(option => option.value === value)) out.set(key, value);
+      }
+    } else {
+      const kind = src.get('kind');
+      if (['ryokan', 'hotel', 'all'].includes(kind)) out.set('kind', kind);
+    }
+    if (src.has('nointro')) out.set('nointro', '');
     const hash = /^#facility-[\w-]{1,80}$/.test(location.hash) ? location.hash : '';
     return { qs: out.toString(), hash };
   };
